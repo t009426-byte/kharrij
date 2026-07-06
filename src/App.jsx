@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, createContext, useContext } from "react";
 import { supabase, normalizeUser } from "./supabase";
+import { INSTITUTIONS, DATES, SCHOLARSHIPS, APTITUDE_QUESTIONS, RIASEC_LABELS, APTITUDE_RESULTS, SUBJECTS, toGPA, gradeLabel } from "./data";
 
 function useWindowSize() {
   const [w, setW] = useState(typeof window !== "undefined" ? window.innerWidth : 480);
@@ -9,214 +10,6 @@ function useWindowSize() {
     return () => window.removeEventListener("resize", handler);
   }, []);
   return w;
-}
-
-// ─── DATA ────────────────────────────────────────────────────────────────────
-
-const INSTITUTIONS = [
-  {
-    id: "ku", name: "جامعة الكويت", short: "KU", type: "gov", icon: "🎓",
-    url: "https://www.ku.edu.kw", phone: "25360000",
-    desc: "أول جامعة بحثية حكومية في الكويت، تأسست 1966",
-    colleges: [
-      { name: "كلية الطب", degree: "bsc", stream: "sci", url: "https://med.ku.edu.kw", conditions: { minScore: 97, english: "IELTS 5.5 أو TOEFL iBT 60" }, majors: ["بكالوريوس العلوم الطبية", "دكتور طبيب"] },
-      { name: "كلية طب الأسنان", degree: "bsc", stream: "sci", url: "https://dentistry.ku.edu.kw", conditions: { minScore: 95, english: "IELTS 5.0 أو TOEFL iBT 55" }, majors: ["بكالوريوس العلوم الطبية الأساسية", "دكتور في طب الأسنان"] },
-      { name: "كلية الصيدلة", degree: "bsc", stream: "sci", url: "https://pharm.ku.edu.kw", conditions: { minScore: 93, english: "IELTS 5.0 أو TOEFL iBT 55" }, majors: ["دكتور في الصيدلة"] },
-      { name: "كلية الهندسة والبترول", degree: "bsc", stream: "sci", url: "https://eng.ku.edu.kw", conditions: { minScore: 85, english: "IELTS 4.5 أو TOEFL iBT 45" }, majors: ["الهندسة الكيميائية", "الهندسة المدنية", "هندسة البترول", "هندسة الكمبيوتر", "الهندسة الكهربائية", "هندسة صناعية ونظم إدارية"] },
-      { name: "كلية العلوم", degree: "bsc", stream: "sci", url: "https://sci.ku.edu.kw", conditions: { minScore: 75, english: "IELTS 4.0 أو TOEFL iBT 40" }, majors: ["الفيزياء", "الكيمياء", "الرياضيات", "الإحصاء وبحوث العمليات", "علم الحاسوب", "الجيولوجيا", "علوم البحار", "علوم البيئة", "بيولوجيا الحيوان", "بيولوجيا النبات", "الكيمياء الحيوية", "الميكروبيولوجيا", "الرياضيات المالية", "الأدلة الجنائية"] },
-      { name: "كلية العلوم الطبية المساعدة", degree: "bsc", stream: "sci", url: "https://ahss.ku.edu.kw", conditions: { minScore: 80, english: "IELTS 4.5 أو TOEFL iBT 45" }, majors: ["تكنولوجيا الأشعة التشخيصية", "تكنولوجيا الطب النووي", "العلاج الطبيعي", "العلاج المهني", "المعلوماتية الصحية", "علوم الأشعة"] },
-      { name: "كلية العلوم الإدارية", degree: "bsc", stream: "both", url: "https://bsa.ku.edu.kw", conditions: { minScore: 70, english: "IELTS 4.0 أو TOEFL iBT 40" }, majors: ["المحاسبة", "التمويل والمنشآت المالية", "إدارة الأعمال", "التسويق", "الاقتصاد", "نظم المعلومات", "إدارة العمليات وسلسلة الإمداد", "الإدارة العامة"] },
-      { name: "كلية الآداب", degree: "bsc", stream: "both", url: "https://arts.ku.edu.kw", conditions: { minScore: 65, english: null }, majors: ["اللغة العربية", "اللغة الإنجليزية", "اللغة الفرنسية وثقافاتها", "التاريخ", "الفلسفة", "الأدب المقارن", "الإعلام", "الآثار"] },
-      { name: "كلية التربية", degree: "bsc", stream: "both", url: "https://education.ku.edu.kw", conditions: { minScore: 65, english: null }, majors: ["رياض الأطفال", "اللغة العربية - ابتدائي", "اللغة الإنجليزية - ابتدائي", "اللغة العربية - متوسط/ثانوي", "اللغة الإنجليزية - متوسط/ثانوي", "الرياضيات - متوسط/ثانوي", "العلوم - متوسط/ثانوي", "الفيزياء - متوسط/ثانوي", "الكيمياء - متوسط/ثانوي", "الإدارة والتخطيط التربوي", "علم النفس التربوي"] },
-      { name: "كلية الحقوق", degree: "bsc", stream: "both", url: "https://law.ku.edu.kw", conditions: { minScore: 70, english: null }, majors: ["القانون الخاص", "القانون العام"] },
-      { name: "كلية الشريعة والدراسات الإسلامية", degree: "bsc", stream: "both", url: "https://sharia.ku.edu.kw", conditions: { minScore: 65, english: null }, majors: ["الشريعة الإسلامية", "أصول الدين"] },
-      { name: "كلية العلوم الاجتماعية", degree: "bsc", stream: "both", url: "https://socialsciences.ku.edu.kw", conditions: { minScore: 65, english: null }, majors: ["علم النفس", "علم الاجتماع", "الخدمة الاجتماعية", "الجغرافيا", "العلوم السياسية"] },
-      { name: "كلية الصحة العامة", degree: "bsc", stream: "sci", url: "https://publichealth.ku.edu.kw", conditions: { minScore: 75, english: "IELTS 4.5 أو TOEFL iBT 45" }, majors: ["ممارسة الصحة العامة", "تنمية صحة المجتمع"] },
-      { name: "كلية العمارة", degree: "bsc", stream: "both", url: "https://arch.ku.edu.kw", conditions: { minScore: 75, english: null, note: "يُشترط اجتياز اختبار الرسم" }, majors: ["العمارة", "العمارة الداخلية", "التصميم المرئي"] },
-      { name: "كلية العلوم الحياتية", degree: "bsc", stream: "sci", url: "https://ls.ku.edu.kw", conditions: { minScore: 80, english: "IELTS 4.5 أو TOEFL iBT 45" }, majors: ["علم الوراثة", "التكنولوجيا الحيوية"] },
-    ]
-  },
-  {
-    id: "paaet", name: "الهيئة العامة للتعليم التطبيقي", short: "PAAET", type: "gov", icon: "🔧",
-    url: "https://www.paaet.edu.kw", phone: "24811860",
-    desc: "الجهة الحكومية للتعليم التطبيقي والتدريب المهني",
-    colleges: [
-      { name: "كلية التربية الأساسية", degree: "bsc", stream: "both", url: "https://www.paaet.edu.kw/boe", conditions: { minScore: 60, english: null }, majors: ["تكنولوجيا التعليم", "دراسات إسلامية", "اللغة الإنجليزية", "اللغة الفرنسية", "التربية الموسيقية", "التربية الفنية", "علوم المكتبات والمعلومات", "الرياضيات", "العلوم", "الكهرباء", "معلم حاسوب", "تربية خاصة - علوم", "تربية خاصة - رياضيات"] },
-      { name: "كلية الدراسات التجارية", degree: "dip", stream: "both", url: "https://www.paaet.edu.kw/bcs", conditions: { minScore: 55, english: null }, majors: ["المحاسبة", "التأمين", "البنوك", "القانون", "الإدارة المالية", "التسويق", "نظم المعلومات الإدارية", "الإدارة اللوجستية", "إدارة الموارد البشرية", "الحاسب الآلي"] },
-      { name: "كلية الدراسات التكنولوجية", degree: "bsc", stream: "sci", url: "https://www.paaet.edu.kw/cst", conditions: { minScore: 65, english: null }, majors: ["هندسة الحاسب", "هندسة الإلكترونيات والاتصالات", "هندسة الميكانيك", "هندسة الكيمياء", "هندسة الكهرباء", "تقنية المعلومات"] },
-      { name: "كلية العلوم الصحية", degree: "bsc", stream: "sci", url: "https://www.paaet.edu.kw/hsc", conditions: { minScore: 70, english: null }, majors: ["العلاج الطبيعي", "تقنية المختبرات الطبية", "تقنية الأشعة", "البصريات والعدسات", "تقنية القلب والأوعية", "الأجهزة الطبية"] },
-      { name: "كلية التمريض", degree: "bsc", stream: "sci", url: "https://www.paaet.edu.kw/nursing", conditions: { minScore: 70, english: null }, majors: ["التمريض"] },
-      { name: "المعهد العالي للاتصالات والملاحة", degree: "dip", stream: "sci", url: "https://www.paaet.edu.kw/hican", conditions: { minScore: 70, english: null }, majors: ["الملاحة الجوية", "اتصالات الطيران", "الإلكترونيات", "تقنية المعلومات"] },
-      { name: "المعهد العالي للطاقة", degree: "dip", stream: "sci", url: "https://www.paaet.edu.kw/hie", conditions: { minScore: 65, english: null }, majors: ["هندسة الطاقة الكهربائية", "هندسة الطاقة الميكانيكية", "تكنولوجيا البترول"] },
-      { name: "المعهد العالي للخدمات الإدارية", degree: "dip", stream: "both", url: "https://www.paaet.edu.kw/hias", conditions: { minScore: 55, english: null }, majors: ["الإدارة والأعمال", "السكرتارية والحاسب", "المحاسبة"] },
-      { name: "معهد التدريب المهني", degree: "dip", stream: "both", url: "https://www.paaet.edu.kw/vti", conditions: { minScore: 50, english: null, note: "الأولوية للدرجات العملية والتقنية" }, majors: ["السيارات", "الكهرباء والإلكترونيات", "الميكانيك الصناعي", "التبريد والتكييف", "تقنية المعلومات"] },
-    ]
-  },
-  {
-    id: "auk", name: "الجامعة الأمريكية في الكويت", short: "AUK", type: "pri", icon: "🏛️",
-    url: "http://www.auk.edu.kw", phone: "1802040",
-    desc: "جامعة خاصة تعتمد المنهج الأمريكي في التعليم العالي",
-    colleges: [
-      { name: "كلية الفنون والعلوم الإنسانية", degree: "bsc", stream: "both", url: "http://www.auk.edu.kw/cas", conditions: { minScore: 65, english: "IELTS 5.5 أو TOEFL iBT 71" }, majors: ["العلوم السياسية", "علم النفس", "اللغة الإنجليزية وآدابها", "التصميم الجرافيكي", "دراسات الاتصال والإعلام"] },
-      { name: "كلية الأعمال والاقتصاد", degree: "bsc", stream: "both", url: "http://www.auk.edu.kw/cbe", conditions: { minScore: 65, english: "IELTS 5.5 أو TOEFL iBT 71" }, majors: ["إدارة الأعمال", "المحاسبة", "التمويل", "الاقتصاد", "التسويق"] },
-      { name: "كلية الهندسة", degree: "bsc", stream: "sci", url: "http://www.auk.edu.kw/coe", conditions: { minScore: 70, english: "IELTS 5.5 أو TOEFL iBT 71" }, majors: ["الهندسة الكيميائية", "الهندسة الكهربائية", "الهندسة الميكانيكية", "هندسة الحاسب"] },
-    ]
-  },
-  {
-    id: "gust", name: "جامعة الخليج للعلوم والتكنولوجيا", short: "GUST", type: "pri", icon: "🔬",
-    url: "http://www.gust.edu.kw", phone: "25307000",
-    desc: "جامعة خاصة بالشراكة مع جامعة ميسوري الأمريكية",
-    colleges: [
-      { name: "كلية الأعمال والإدارة", degree: "bsc", stream: "both", url: "http://www.gust.edu.kw/coba", conditions: { minScore: 60, english: "IELTS 5.0 أو TOEFL iBT 61" }, majors: ["إدارة الأعمال", "المحاسبة", "التمويل", "التسويق", "ريادة الأعمال"] },
-      { name: "كلية الفنون والعلوم", degree: "bsc", stream: "both", url: "http://www.gust.edu.kw/cas", conditions: { minScore: 60, english: "IELTS 5.0 أو TOEFL iBT 61" }, majors: ["الرياضيات والإحصاء", "علم النفس", "علوم الحاسب", "اللغة الإنجليزية وآدابها"] },
-      { name: "كلية نظم المعلومات", degree: "bsc", stream: "sci", url: "http://www.gust.edu.kw/cis", conditions: { minScore: 65, english: "IELTS 5.0 أو TOEFL iBT 61" }, majors: ["نظم المعلومات الإدارية", "هندسة البرمجيات", "أمن المعلومات"] },
-    ]
-  },
-  {
-    id: "aum", name: "جامعة الشرق الأوسط الأمريكية", short: "AUM", type: "pri", icon: "🌍",
-    url: "http://www.aum.edu.kw", phone: "22251400",
-    desc: "جامعة خاصة تعتمد المنهج الأمريكي بكليات متعددة",
-    colleges: [
-      { name: "كلية الهندسة والتكنولوجيا", degree: "bsc", stream: "sci", url: "http://www.aum.edu.kw/engineering", conditions: { minScore: 65, english: "IELTS 5.0 أو TOEFL iBT 61" }, majors: ["الهندسة الكيميائية", "الهندسة المدنية", "الهندسة الكهربائية", "الهندسة الميكانيكية", "هندسة الحاسب", "هندسة البترول"] },
-      { name: "كلية الأعمال والإدارة", degree: "bsc", stream: "both", url: "http://www.aum.edu.kw/business", conditions: { minScore: 60, english: "IELTS 5.0 أو TOEFL iBT 61" }, majors: ["إدارة الأعمال", "المحاسبة والتدقيق", "التسويق", "الإدارة المالية", "ريادة الأعمال والابتكار"] },
-      { name: "كلية تقنية المعلومات", degree: "bsc", stream: "sci", url: "http://www.aum.edu.kw/it", conditions: { minScore: 65, english: "IELTS 5.0 أو TOEFL iBT 61" }, majors: ["تقنية المعلومات", "الأمن السيبراني", "علوم البيانات"] },
-    ]
-  },
-  {
-    id: "kilaw", name: "كلية القانون الكويتية العالمية", short: "KILAW", type: "pri", icon: "⚖️",
-    url: "http://www.kilaw.edu.kw", phone: "22280157",
-    desc: "كلية متخصصة في تعليم القانون على المستوى المحلي والدولي",
-    colleges: [
-      { name: "أقسام القانون", degree: "bsc", stream: "both", url: "http://www.kilaw.edu.kw/programs", conditions: { minScore: 65, english: null }, majors: ["القانون الخاص", "القانون العام", "القانون الدولي", "الشريعة والقانون"] },
-    ]
-  },
-  {
-    id: "ack", name: "الكلية الاسترالية في الكويت", short: "ACK", type: "pri", icon: "🦘",
-    url: "http://www.ack.edu.kw", phone: "25376111",
-    desc: "كلية خاصة تعتمد المناهج الاسترالية في التعليم التطبيقي",
-    colleges: [
-      { name: "كلية الهندسة والتكنولوجيا", degree: "bsc", stream: "sci", url: "http://www.ack.edu.kw/engineering", conditions: { minScore: 60, english: "IELTS 5.0 أو TOEFL iBT 61" }, majors: ["الهندسة الميكانيكية", "الهندسة الكهربائية", "الهندسة المدنية", "هندسة الحاسب وتقنية المعلومات"] },
-      { name: "كلية إدارة الأعمال", degree: "bsc", stream: "both", url: "http://www.ack.edu.kw/business", conditions: { minScore: 55, english: "IELTS 4.5 أو TOEFL iBT 45" }, majors: ["إدارة الأعمال", "المحاسبة"] },
-    ]
-  },
-  {
-    id: "kcst", name: "كلية الكويت للعلوم والتكنولوجيا", short: "KCST", type: "pri", icon: "💡",
-    url: "http://www.kcst.edu.kw", phone: "1810010",
-    desc: "كلية تطبيقية متخصصة في العلوم والتكنولوجيا والهندسة",
-    colleges: [
-      { name: "الأقسام التكنولوجية", degree: "bsc", stream: "sci", url: "http://www.kcst.edu.kw/programs", conditions: { minScore: 60, english: null }, majors: ["هندسة الحاسب", "هندسة الاتصالات", "الإلكترونيات", "إدارة الأعمال"] },
-    ]
-  },
-];
-
-const DATES = [
-  { id: 1, title: "البعثات الخارجية", subtitle: "وزارة التعليم العالي — التسجيل مفتوح الآن", date: "14 يونيو – 7 يوليو 2026", urgency: "high", icon: "✈️", reg: "mohe.edu.kw" },
-  { id: 2, title: "جامعة عبدالله السالم", subtitle: "استقبال طلبات التقديم", date: "2 – 15 يوليو 2026", urgency: "high", icon: "🎓", reg: "asu.edu.kw" },
-  { id: 3, title: "جامعة الكويت", subtitle: "بوابة القبول الإلكتروني", date: "18 – 28 يوليو 2026", urgency: "med", icon: "🏛️", reg: "do.ku.edu.kw" },
-  { id: 4, title: "بعثات الجامعات الخاصة", subtitle: "التسجيل لجامعات القطاع الخاص", date: "3 – 13 أغسطس 2026", urgency: "low", icon: "🏫", reg: "مواقع الجامعات مباشرة" },
-  { id: 5, title: "الهيئة التطبيقية والتدريب", subtitle: "PAAET — كليات ومعاهد", date: "5 – 18 أغسطس 2026", urgency: "low", icon: "🔧", reg: "e.paaet.edu.kw" },
-];
-
-const SCHOLARSHIPS = [
-  { id: 1, country: "🇬🇧", name: "المملكة المتحدة", unis: "أكسفورد، كامبريدج، UCL وغيرها", status: "open", deadline: "30 يوليو 2025", fields: ["الطب", "الهندسة", "الأعمال", "القانون"] },
-  { id: 2, country: "🇺🇸", name: "الولايات المتحدة", unis: "MIT، Harvard، Stanford وغيرها", status: "open", deadline: "15 أغسطس 2025", fields: ["الهندسة", "علوم الحاسب", "الأعمال", "العلوم"] },
-  { id: 3, country: "🇦🇺", name: "أستراليا", unis: "جامعة ملبورن، ANU وغيرها", status: "open", deadline: "1 سبتمبر 2025", fields: ["الطب", "البيئة", "الهندسة"] },
-  { id: 4, country: "🇩🇪", name: "ألمانيا", unis: "TU Munich، Heidelberg وغيرها", status: "study", deadline: "2026/2025", fields: ["الهندسة", "الفيزياء", "الكيمياء"] },
-  { id: 5, country: "🇫🇷", name: "فرنسا", unis: "Sorbonne، Polytechnique وغيرها", status: "study", deadline: "2026/2025", fields: ["الآداب", "الهندسة", "الأعمال"] },
-  { id: 6, country: "🇨🇦", name: "كندا", unis: "UBC، Toronto، McGill وغيرها", status: "upcoming", deadline: "أكتوبر 2025", fields: ["الطب", "الهندسة", "الأعمال"] },
-];
-
-const APTITUDE_QUESTIONS = [
-  // R – Realistic
-  { id: 1,  text: "أحب إصلاح الأجهزة والعمل بالأدوات والمعدات", cat: "R" },
-  { id: 2,  text: "أستمتع بالأعمال اليدوية والمشاريع التقنية العملية", cat: "R" },
-  { id: 3,  text: "أفضّل العمل في بيئات هندسية أو مختبرية عملية", cat: "R" },
-  { id: 4,  text: "أجد متعة في بناء الأشياء وتجميع المعدات", cat: "R" },
-  // I – Investigative
-  { id: 5,  text: "أحب التحليل والبحث في أسباب الظواهر وتفسيرها", cat: "I" },
-  { id: 6,  text: "أستمتع بحل المسائل الرياضية والعلمية المعقدة", cat: "I" },
-  { id: 7,  text: "أشعر بالفضول تجاه اكتشاف كيف تعمل الأشياء", cat: "I" },
-  { id: 8,  text: "أقضي وقتاً في قراءة الكتب والمقالات العلمية", cat: "I" },
-  // A – Artistic
-  { id: 9,  text: "أعبّر عن نفسي من خلال الفن أو الكتابة أو التصميم", cat: "A" },
-  { id: 10, text: "أستمتع بابتكار أفكار وأشياء جديدة وغير مألوفة", cat: "A" },
-  { id: 11, text: "أفضّل العمل في بيئة مرنة تتيح الإبداع بدلاً من الروتين", cat: "A" },
-  // S – Social
-  { id: 12, text: "أجد معنى حقيقياً في مساعدة الآخرين ودعمهم", cat: "S" },
-  { id: 13, text: "أستمتع بالتعليم والتدريب وتوجيه الآخرين", cat: "S" },
-  { id: 14, text: "أهتم برفاهية المجتمع وأشارك في الأعمال التطوعية", cat: "S" },
-  // E – Enterprising
-  { id: 15, text: "أحب قيادة الفرق والتأثير في قرارات الآخرين", cat: "E" },
-  { id: 16, text: "أستمتع بالتفاوض وإقناع الآخرين بأفكاري", cat: "E" },
-  { id: 17, text: "أطمح لإدارة مشاريع وتحقيق أهداف تجارية وريادية", cat: "E" },
-  // C – Conventional
-  { id: 18, text: "أفضّل العمل وفق أنظمة وإجراءات محددة وواضحة", cat: "C" },
-  { id: 19, text: "أستمتع بتنظيم البيانات والسجلات والملفات بدقة", cat: "C" },
-  { id: 20, text: "أجيد العمل الدقيق المنظم الذي يتطلب الانتباه للتفاصيل", cat: "C" },
-];
-
-const RIASEC_LABELS = { R: "Realistic", I: "Investigative", A: "Artistic", S: "Social", E: "Enterprising", C: "Conventional" };
-
-const APTITUDE_RESULTS = {
-  R: { code: "R", title: "العملي التقني", emoji: "🔧", desc: "تميل نحو الأعمال العملية والتقنية. تفضل العمل بيديك وتجد متعة في حل المشكلات الهندسية والتقنية الملموسة. البيئة المثالية لك هي الورش والمختبرات والمواقع الهندسية.", recs: ["كلية الهندسة والبترول - جامعة الكويت", "كلية الدراسات التكنولوجية - PAAET", "كلية الهندسة والتكنولوجيا - AUM", "كلية الهندسة والتكنولوجيا - ACK"],
-    collegeRefs: [{ instId: "ku", name: "كلية الهندسة والبترول" }, { instId: "paaet", name: "كلية الدراسات التكنولوجية" }, { instId: "aum", name: "كلية الهندسة والتكنولوجيا" }, { instId: "ack", name: "كلية الهندسة والتكنولوجيا" }] },
-  I: { code: "I", title: "الباحث المحلل", emoji: "🔬", desc: "تتميز بالتفكير التحليلي والفضول العلمي. تحب البحث والتجريب وتسعى دائماً لفهم الأشياء بعمق. تنجذب للمسائل المعقدة التي تحتاج تفكيراً نقدياً.", recs: ["كلية العلوم - جامعة الكويت", "كلية الطب - جامعة الكويت", "كلية الصيدلة - جامعة الكويت", "كلية العلوم الحياتية - KU"],
-    collegeRefs: [{ instId: "ku", name: "كلية العلوم" }, { instId: "ku", name: "كلية الطب" }, { instId: "ku", name: "كلية الصيدلة" }, { instId: "ku", name: "كلية العلوم الحياتية" }] },
-  A: { code: "A", title: "المبدع الفني", emoji: "🎨", desc: "تمتلك روحاً إبداعية وتعبيرية. تنجذب نحو الفن والتصميم والأدب والإعلام. تزدهر في البيئات المرنة التي تتيح لك التعبير الحر والابتكار.", recs: ["كلية العمارة - جامعة الكويت", "كلية الآداب - جامعة الكويت", "كلية الفنون والعلوم الإنسانية - AUK", "كلية الفنون والعلوم - GUST"],
-    collegeRefs: [{ instId: "ku", name: "كلية العمارة" }, { instId: "ku", name: "كلية الآداب" }, { instId: "auk", name: "كلية الفنون والعلوم الإنسانية" }, { instId: "gust", name: "كلية الفنون والعلوم" }] },
-  S: { code: "S", title: "الاجتماعي المساعد", emoji: "🤝", desc: "لديك دافع قوي لمساعدة الآخرين والتأثير فيهم إيجاباً. بيئتك المثالية هي العمل مع الناس في مجالات التعليم والصحة والخدمة الاجتماعية.", recs: ["كلية التربية - جامعة الكويت", "كلية العلوم الاجتماعية - KU", "كلية التمريض - PAAET", "كلية التربية الأساسية - PAAET"],
-    collegeRefs: [{ instId: "ku", name: "كلية التربية" }, { instId: "ku", name: "كلية العلوم الاجتماعية" }, { instId: "paaet", name: "كلية التمريض" }, { instId: "paaet", name: "كلية التربية الأساسية" }] },
-  E: { code: "E", title: "القائد الريادي", emoji: "📊", desc: "تمتلك قدرات قيادية وإقناعية قوية. تنجذب نحو الأعمال وريادة المشاريع وتحب التأثير في الآخرين وتحقيق الأهداف التجارية.", recs: ["كلية العلوم الإدارية - جامعة الكويت", "كلية الأعمال والاقتصاد - AUK", "كلية الأعمال والإدارة - GUST", "كلية الحقوق - جامعة الكويت"],
-    collegeRefs: [{ instId: "ku", name: "كلية العلوم الإدارية" }, { instId: "auk", name: "كلية الأعمال والاقتصاد" }, { instId: "gust", name: "كلية الأعمال والإدارة" }, { instId: "ku", name: "كلية الحقوق" }] },
-  C: { code: "C", title: "المنظم الدقيق", emoji: "📋", desc: "تتميز بالدقة والتنظيم والانتباه للتفاصيل. تنجح في البيئات المنظمة وتجيد العمل مع الأرقام والبيانات والأنظمة والإجراءات الواضحة.", recs: ["المحاسبة / نظم المعلومات - كلية العلوم الإدارية KU", "كلية الدراسات التجارية - PAAET", "كلية الأعمال والإدارة - AUM", "KILAW - كلية القانون الكويتية العالمية"],
-    collegeRefs: [{ instId: "ku", name: "كلية العلوم الإدارية" }, { instId: "paaet", name: "كلية الدراسات التجارية" }, { instId: "aum", name: "كلية الأعمال والإدارة" }, { instId: "kilaw", name: "أقسام القانون" }] },
-};
-
-// ─── GPA DATA ────────────────────────────────────────────────────────────────
-
-const SUBJECTS = {
-  sci: [
-    { id: "arabic",   label: "اللغة العربية" },
-    { id: "english",  label: "اللغة الإنجليزية" },
-    { id: "math",     label: "الرياضيات" },
-    { id: "physics",  label: "الفيزياء" },
-    { id: "chem",     label: "الكيمياء" },
-    { id: "bio",      label: "الأحياء" },
-    { id: "islamic",  label: "التربية الإسلامية" },
-    { id: "social",   label: "الدراسات الاجتماعية" },
-  ],
-  arts: [
-    { id: "arabic",   label: "اللغة العربية" },
-    { id: "english",  label: "اللغة الإنجليزية" },
-    { id: "math",     label: "الرياضيات" },
-    { id: "history",  label: "التاريخ" },
-    { id: "geo",      label: "الجغرافيا" },
-    { id: "islamic",  label: "التربية الإسلامية" },
-    { id: "social",   label: "الدراسات الاجتماعية" },
-    { id: "econ",     label: "الاقتصاد" },
-  ],
-};
-
-function toGPA(pct) {
-  if (pct >= 90) return 4.0;
-  if (pct >= 85) return 3.7;
-  if (pct >= 80) return 3.3;
-  if (pct >= 75) return 3.0;
-  if (pct >= 70) return 2.7;
-  if (pct >= 65) return 2.3;
-  if (pct >= 60) return 2.0;
-  if (pct >= 55) return 1.7;
-  if (pct >= 50) return 1.3;
-  if (pct >= 45) return 1.0;
-  return 0.0;
-}
-
-function gradeLabel(pct) {
-  if (pct >= 90) return "ممتاز";
-  if (pct >= 80) return "جيد جداً";
-  if (pct >= 70) return "جيد";
-  if (pct >= 60) return "مقبول";
-  return "دون المستوى";
 }
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
@@ -261,12 +54,17 @@ function Card({ children, style = {}, ...rest }) {
   return <div style={{ background: "white", border: "1px solid #e5e7eb", borderRadius: 12, padding: "14px 16px", ...style }} {...rest}>{children}</div>;
 }
 
+// Content comes from Supabase (admin-managed); bundled data is the fallback.
+const DataContext = createContext({ institutions: INSTITUTIONS, dates: DATES, scholarships: SCHOLARSHIPS });
+const useData = () => useContext(DataContext);
+
 // ─── SCREENS ─────────────────────────────────────────────────────────────────
 
 function HomeScreen({ setScreen, w = 480, user }) {
+  const { institutions, dates, scholarships } = useData();
   const isDesktop = w >= 1024;
   const px = isDesktop ? 32 : 16;
-  const totalMajors = INSTITUTIONS.reduce((a, i) => a + i.colleges.reduce((b, c) => b + c.majors.length, 0), 0);
+  const totalMajors = institutions.reduce((a, i) => a + i.colleges.reduce((b, c) => b + c.majors.length, 0), 0);
   return (
     <div>
       {/* Hero */}
@@ -283,7 +81,7 @@ function HomeScreen({ setScreen, w = 480, user }) {
         <div style={{ color: "rgba(255,255,255,.75)", fontSize: isDesktop ? 14 : 13, marginBottom: 4 }}>أهلاً {user?.name ? `يا ${user.name.split(" ")[0]}` : "بك في مسار"} 👋</div>
         <div style={{ color: "white", fontSize: isDesktop ? 26 : 20, fontWeight: 700, marginBottom: 20 }}>دليلك لمرحلة ما بعد الثانوية 🎓</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10 }}>
-          {[["8", "مؤسسة"], [`${totalMajors}+`, "تخصص"], ["6", "بعثات"]].map(([n, l]) => (
+          {[[`${institutions.length}`, "مؤسسة"], [`${totalMajors}+`, "تخصص"], [`${scholarships.length}`, "بعثات"]].map(([n, l]) => (
             <div key={l} style={{ background: "rgba(255,255,255,.12)", borderRadius: 10, padding: "12px 0", textAlign: "center" }}>
               <div style={{ color: COLORS.gold, fontSize: isDesktop ? 24 : 20, fontWeight: 700 }}>{n}</div>
               <div style={{ color: "rgba(255,255,255,.75)", fontSize: 12 }}>{l}</div>
@@ -318,7 +116,7 @@ function HomeScreen({ setScreen, w = 480, user }) {
               <button onClick={() => setScreen("dates")} style={{ fontSize: 12, color: COLORS.navy, background: "none", border: "none", cursor: "pointer", fontFamily: "inherit" }}>عرض الكل</button>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {DATES.slice(0, isDesktop ? 4 : 3).map(d => {
+              {dates.slice(0, isDesktop ? 4 : 3).map(d => {
                 const uc = { high: "red", med: "orange", low: "navy", info: "gray" };
                 const lbl = { high: "عاجل", med: "قريب", low: "قادم", info: "مفتوح" };
                 return (
@@ -356,6 +154,7 @@ function HomeScreen({ setScreen, w = 480, user }) {
 }
 
 function MajorsScreen({ w = 480 }) {
+  const { institutions } = useData();
   const isDesktop = w >= 1024;
   const px = isDesktop ? 32 : 16;
   const [q, setQ] = useState("");
@@ -371,7 +170,7 @@ function MajorsScreen({ w = 480 }) {
   const toggleInst = (id) => setOpenInst(p => ({ ...p, [id]: !p[id] }));
   const toggleCol = (id) => setOpenCol(p => ({ ...p, [id]: !p[id] }));
 
-  const filteredInst = INSTITUTIONS.map(inst => {
+  const filteredInst = institutions.map(inst => {
     if (filter === "gov" && inst.type !== "gov") return null;
     if (filter === "pri" && inst.type !== "pri") return null;
     const cols = inst.colleges.map(col => {
@@ -481,6 +280,7 @@ function MajorsScreen({ w = 480 }) {
 }
 
 function DatesScreen({ w = 480 }) {
+  const { dates } = useData();
   const isDesktop = w >= 1024;
   const px = isDesktop ? 32 : 16;
   return (
@@ -491,7 +291,7 @@ function DatesScreen({ w = 480 }) {
       {isDesktop ? (
         /* Desktop: 2-column grid */
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: 14 }}>
-          {DATES.map(d => {
+          {dates.map(d => {
             const uc = { high: [COLORS.redLight, COLORS.red, "عاجل"], med: [COLORS.orangeLight, COLORS.orange, "قريب"], low: [COLORS.navyLight, COLORS.navy, "قادم"], info: [COLORS.grayLight, COLORS.gray, "مستمر"] };
             const [bg, fg, lbl] = uc[d.urgency];
             return (
@@ -514,7 +314,7 @@ function DatesScreen({ w = 480 }) {
         /* Mobile: timeline */
         <div style={{ position: "relative" }}>
           <div style={{ position: "absolute", right: 19, top: 0, bottom: 0, width: 2, background: "#e5e7eb" }} />
-          {DATES.map(d => {
+          {dates.map(d => {
             const uc = { high: [COLORS.redLight, COLORS.red, "عاجل"], med: [COLORS.orangeLight, COLORS.orange, "قريب"], low: [COLORS.navyLight, COLORS.navy, "قادم"], info: [COLORS.grayLight, COLORS.gray, "مستمر"] };
             const [bg, fg, lbl] = uc[d.urgency];
             return (
@@ -545,6 +345,7 @@ function DatesScreen({ w = 480 }) {
 }
 
 function ScholarshipsScreen({ w = 480 }) {
+  const { scholarships } = useData();
   const isDesktop = w >= 1024;
   const px = isDesktop ? 32 : 16;
   const [selected, setSelected] = useState(null);
@@ -565,7 +366,7 @@ function ScholarshipsScreen({ w = 480 }) {
       </Card>
 
       <div style={{ display: "grid", gridTemplateColumns: isDesktop ? "repeat(2,1fr)" : "1fr", gap: 10 }}>
-        {SCHOLARSHIPS.map(s => {
+        {scholarships.map(s => {
           const statusMap = { open: ["#e2f5ed", COLORS.green, "التقديم مفتوح"], study: ["#f0f0f0", COLORS.gray, "قيد الدراسة"], upcoming: [COLORS.orangeLight, COLORS.orange, "قادماً"] };
           const [sbg, sfg, slbl] = statusMap[s.status];
           const isOpen = selected === s.id;
@@ -602,6 +403,7 @@ function ScholarshipsScreen({ w = 480 }) {
 }
 
 function AptitudeScreen({ w = 480 }) {
+  const { institutions } = useData();
   const isDesktop = w >= 1024;
   const px = isDesktop ? 32 : 16;
   const [step, setStep] = useState("intro"); // intro | quiz | result
@@ -697,7 +499,7 @@ function AptitudeScreen({ w = 480 }) {
 
   if (step === "result" && result) {
     const resolvedColleges = (result.collegeRefs || []).map(ref => {
-      const inst = INSTITUTIONS.find(i => i.id === ref.instId);
+      const inst = institutions.find(i => i.id === ref.instId);
       const col  = inst?.colleges.find(c => c.name === ref.name);
       return col ? { ...col, instName: inst.name } : null;
     }).filter(Boolean);
@@ -758,6 +560,7 @@ function AptitudeScreen({ w = 480 }) {
 // ─── GPA SCREEN ──────────────────────────────────────────────────────────────
 
 function GpaScreen({ w = 480, user }) {
+  const { institutions } = useData();
   const isDesktop = w >= 1024;
   const px = isDesktop ? 32 : 16;
 
@@ -851,7 +654,7 @@ function GpaScreen({ w = 480, user }) {
     const gpa = toGPA(result);
     const lbl = gradeLabel(result);
     const heroColor = result >= 80 ? COLORS.green : result >= 65 ? COLORS.navy : COLORS.red;
-    const qualifying = INSTITUTIONS.flatMap(inst =>
+    const qualifying = institutions.flatMap(inst =>
       inst.colleges
         .filter(col => { if (!col.conditions) return false; if (stream === "arts" && col.stream === "sci") return false; return col.conditions.minScore <= result; })
         .map(col => ({ ...col, instName: inst.name }))
@@ -1223,9 +1026,11 @@ function AuthScreen({ onAuth }) {
 
 // ─── ADMIN DASHBOARD ─────────────────────────────────────────────────────────
 
-function AdminDashboard({ user, logout, w }) {
-  const isDesktop = w >= 1024;
-  const px = isDesktop ? 32 : 16;
+const adminInp = { padding: "9px 11px", border: "1.5px solid #e5e7eb", borderRadius: 8, fontSize: 13, fontFamily: "inherit", outline: "none", background: "white", color: "#111", boxSizing: "border-box", direction: "rtl" };
+const adminAddBtn = { background: COLORS.navy, color: "white", border: "none", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" };
+const adminDelBtn = { background: COLORS.redLight, color: COLORS.red, border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 };
+
+function AdminUsers() {
   const [profiles, setProfiles] = useState(null);
   const [certFolders, setCertFolders] = useState([]);
   const [error, setError] = useState("");
@@ -1256,18 +1061,7 @@ function AdminDashboard({ user, logout, w }) {
   const admins   = profiles?.filter(p => p.role === "admin") ?? [];
 
   return (
-    <div style={{ fontFamily: "system-ui, -apple-system, sans-serif", direction: "rtl", minHeight: "100vh", background: "#f8f9fa" }}>
-      {/* Header */}
-      <div style={{ background: COLORS.navy, padding: `16px ${px}px`, display: "flex", alignItems: "center", gap: 12, position: "sticky", top: 0, zIndex: 10 }}>
-        <MasaarIcon size={34} />
-        <div style={{ flex: 1 }}>
-          <div style={{ color: "white", fontSize: 16, fontWeight: 700 }}>لوحة التحكم — مسار</div>
-          <div style={{ color: "rgba(255,255,255,.5)", fontSize: 11 }}>{user.name} · مشرف</div>
-        </div>
-        <button onClick={logout} style={{ background: "rgba(255,255,255,.1)", border: "1px solid rgba(255,255,255,.2)", borderRadius: 8, padding: "7px 14px", color: "white", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>تسجيل الخروج</button>
-      </div>
-
-      <div style={{ maxWidth: 900, margin: "0 auto", padding: `20px ${px}px 40px` }}>
+    <div>
         {error && <Card style={{ background: COLORS.redLight, border: "none", marginBottom: 16 }}><span style={{ fontSize: 13, color: COLORS.red }}>{error}</span></Card>}
 
         {/* Stats */}
@@ -1315,6 +1109,313 @@ function AdminDashboard({ user, logout, w }) {
             );
           })}
         </div>
+    </div>
+  );
+}
+
+function AdminInstitutions() {
+  const [list, setList] = useState(null);
+  const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState({});
+  const [showAdd, setShowAdd] = useState(false);
+  const emptyForm = { name: "", short: "", type: "gov", icon: "🎓", desc: "", url: "", phone: "" };
+  const [form, setForm] = useState(emptyForm);
+  const [colForm, setColForm] = useState({});
+
+  async function load() {
+    const { data, error } = await supabase.from("institutions").select("*").order("position");
+    if (error) setError("تعذر تحميل الجهات التعليمية");
+    else { setError(""); setList(data); }
+  }
+  useEffect(() => { load(); }, []);
+
+  async function addInstitution(e) {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    const { error } = await supabase.from("institutions").insert({ id: crypto.randomUUID(), ...form, name: form.name.trim(), colleges: [], position: list?.length ?? 0 });
+    if (error) return setError("فشلت إضافة الجهة");
+    setForm(emptyForm); setShowAdd(false); load();
+  }
+
+  async function deleteInstitution(inst) {
+    if (!window.confirm(`حذف «${inst.name}» وجميع كلياتها؟`)) return;
+    const { error } = await supabase.from("institutions").delete().eq("id", inst.id);
+    if (error) setError("فشل الحذف"); else load();
+  }
+
+  async function addCollege(inst) {
+    const f = colForm[inst.id] || {};
+    if (!f.name?.trim()) return;
+    const college = {
+      name: f.name.trim(), degree: f.degree || "bsc", stream: f.stream || "both", url: inst.url,
+      conditions: { minScore: Math.min(100, Math.max(0, Number(f.minScore) || 60)), english: null },
+      majors: (f.majors || "").split("،").join(",").split(",").map(m => m.trim()).filter(Boolean),
+    };
+    const { error } = await supabase.from("institutions").update({ colleges: [...inst.colleges, college] }).eq("id", inst.id);
+    if (error) return setError("فشلت إضافة الكلية");
+    setColForm(c => ({ ...c, [inst.id]: {} })); load();
+  }
+
+  async function deleteCollege(inst, idx) {
+    if (!window.confirm(`حذف «${inst.colleges[idx].name}»؟`)) return;
+    const { error } = await supabase.from("institutions").update({ colleges: inst.colleges.filter((_, i) => i !== idx) }).eq("id", inst.id);
+    if (error) setError("فشل الحذف"); else load();
+  }
+
+  const setF = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
+  const setCF = (instId, k) => (e) => setColForm(c => ({ ...c, [instId]: { ...c[instId], [k]: e.target.value } }));
+
+  return (
+    <div>
+      {error && <Card style={{ background: COLORS.redLight, border: "none", marginBottom: 12 }}><span style={{ fontSize: 13, color: COLORS.red }}>{error}</span></Card>}
+
+      <button onClick={() => setShowAdd(s => !s)} style={{ ...adminAddBtn, marginBottom: 12 }}>{showAdd ? "إغلاق" : "+ إضافة جهة تعليمية"}</button>
+      {showAdd && (
+        <Card style={{ marginBottom: 14 }}>
+          <form onSubmit={addInstitution} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
+            <input placeholder="اسم الجهة *" value={form.name} onChange={setF("name")} style={adminInp} />
+            <input placeholder="الاختصار (مثال KU)" value={form.short} onChange={setF("short")} style={adminInp} />
+            <select value={form.type} onChange={setF("type")} style={adminInp}>
+              <option value="gov">حكومي</option>
+              <option value="pri">خاص</option>
+            </select>
+            <input placeholder="أيقونة (إيموجي)" value={form.icon} onChange={setF("icon")} style={adminInp} />
+            <input placeholder="وصف مختصر" value={form.desc} onChange={setF("desc")} style={adminInp} />
+            <input placeholder="الموقع الإلكتروني" value={form.url} onChange={setF("url")} style={{ ...adminInp, direction: "ltr" }} />
+            <input placeholder="الهاتف" value={form.phone} onChange={setF("phone")} style={{ ...adminInp, direction: "ltr" }} />
+            <button type="submit" style={adminAddBtn}>إضافة</button>
+          </form>
+        </Card>
+      )}
+
+      {list === null && !error && <div style={{ fontSize: 13, color: COLORS.gray, textAlign: "center", padding: 30 }}>جارٍ التحميل…</div>}
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {list?.map(inst => (
+          <Card key={inst.id}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: 24, flexShrink: 0 }}>{inst.icon}</span>
+              <div style={{ flex: 1, cursor: "pointer", minWidth: 0 }} onClick={() => setExpanded(e => ({ ...e, [inst.id]: !e[inst.id] }))}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: "#111" }}>{inst.name}</span>
+                  <Badge color={inst.type === "gov" ? "navy" : "purple"}>{inst.type === "gov" ? "حكومي" : "خاص"}</Badge>
+                </div>
+                <div style={{ fontSize: 11, color: COLORS.gray, marginTop: 2 }}>{inst.colleges.length} كلية · اضغط لإدارة الكليات</div>
+              </div>
+              <button onClick={() => deleteInstitution(inst)} style={adminDelBtn}>🗑 حذف</button>
+            </div>
+
+            {expanded[inst.id] && (
+              <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid #e5e7eb" }}>
+                {inst.colleges.map((c, idx) => (
+                  <div key={idx} style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 0", borderBottom: "1px solid #f3f4f6" }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ fontSize: 13, color: "#111" }}>{c.name}</span>
+                      <span style={{ fontSize: 11, color: COLORS.gray }}> · حد أدنى {c.conditions?.minScore}٪ · {c.majors?.length ?? 0} تخصص</span>
+                    </div>
+                    <button onClick={() => deleteCollege(inst, idx)} style={{ ...adminDelBtn, padding: "4px 10px", fontSize: 11 }}>حذف</button>
+                  </div>
+                ))}
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 6, marginTop: 10, background: COLORS.grayLight, padding: 10, borderRadius: 8 }}>
+                  <input placeholder="اسم الكلية *" value={colForm[inst.id]?.name ?? ""} onChange={setCF(inst.id, "name")} style={adminInp} />
+                  <input placeholder="الحد الأدنى ٪" type="number" min="0" max="100" value={colForm[inst.id]?.minScore ?? ""} onChange={setCF(inst.id, "minScore")} style={adminInp} />
+                  <select value={colForm[inst.id]?.stream ?? "both"} onChange={setCF(inst.id, "stream")} style={adminInp}>
+                    <option value="both">علمي وأدبي</option>
+                    <option value="sci">علمي</option>
+                  </select>
+                  <select value={colForm[inst.id]?.degree ?? "bsc"} onChange={setCF(inst.id, "degree")} style={adminInp}>
+                    <option value="bsc">بكالوريوس</option>
+                    <option value="dip">دبلوم</option>
+                  </select>
+                  <input placeholder="التخصصات — افصل بفاصلة" value={colForm[inst.id]?.majors ?? ""} onChange={setCF(inst.id, "majors")} style={{ ...adminInp, gridColumn: "1 / -1" }} />
+                  <button onClick={() => addCollege(inst)} style={{ ...adminAddBtn, gridColumn: "1 / -1" }}>+ إضافة كلية</button>
+                </div>
+              </div>
+            )}
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AdminDates() {
+  const [list, setList] = useState(null);
+  const [error, setError] = useState("");
+  const [showAdd, setShowAdd] = useState(false);
+  const emptyForm = { title: "", subtitle: "", date: "", urgency: "med", icon: "📅", reg: "" };
+  const [form, setForm] = useState(emptyForm);
+
+  async function load() {
+    const { data, error } = await supabase.from("dates").select("*").order("position");
+    if (error) setError("تعذر تحميل المواعيد"); else { setError(""); setList(data); }
+  }
+  useEffect(() => { load(); }, []);
+
+  async function add(e) {
+    e.preventDefault();
+    if (!form.title.trim()) return;
+    const { error } = await supabase.from("dates").insert({ ...form, title: form.title.trim(), position: list?.length ?? 0 });
+    if (error) return setError("فشلت الإضافة");
+    setForm(emptyForm); setShowAdd(false); load();
+  }
+
+  async function del(d) {
+    if (!window.confirm(`حذف موعد «${d.title}»؟`)) return;
+    const { error } = await supabase.from("dates").delete().eq("id", d.id);
+    if (error) setError("فشل الحذف"); else load();
+  }
+
+  const setF = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
+  const lbl = { high: "عاجل", med: "قريب", low: "قادم" };
+
+  return (
+    <div>
+      {error && <Card style={{ background: COLORS.redLight, border: "none", marginBottom: 12 }}><span style={{ fontSize: 13, color: COLORS.red }}>{error}</span></Card>}
+      <button onClick={() => setShowAdd(s => !s)} style={{ ...adminAddBtn, marginBottom: 12 }}>{showAdd ? "إغلاق" : "+ إضافة موعد"}</button>
+      {showAdd && (
+        <Card style={{ marginBottom: 14 }}>
+          <form onSubmit={add} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
+            <input placeholder="العنوان *" value={form.title} onChange={setF("title")} style={adminInp} />
+            <input placeholder="وصف مختصر" value={form.subtitle} onChange={setF("subtitle")} style={adminInp} />
+            <input placeholder="التاريخ (مثال: 1 – 15 أغسطس 2026)" value={form.date} onChange={setF("date")} style={adminInp} />
+            <select value={form.urgency} onChange={setF("urgency")} style={adminInp}>
+              <option value="high">عاجل</option>
+              <option value="med">قريب</option>
+              <option value="low">قادم</option>
+            </select>
+            <input placeholder="أيقونة (إيموجي)" value={form.icon} onChange={setF("icon")} style={adminInp} />
+            <input placeholder="موقع التسجيل" value={form.reg} onChange={setF("reg")} style={{ ...adminInp, direction: "ltr" }} />
+            <button type="submit" style={adminAddBtn}>إضافة</button>
+          </form>
+        </Card>
+      )}
+      {list === null && !error && <div style={{ fontSize: 13, color: COLORS.gray, textAlign: "center", padding: 30 }}>جارٍ التحميل…</div>}
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {list?.map(d => (
+          <Card key={d.id} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ fontSize: 22, flexShrink: 0 }}>{d.icon}</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: "#111" }}>{d.title}</span>
+                <Badge color={{ high: "red", med: "orange", low: "navy" }[d.urgency]}>{lbl[d.urgency]}</Badge>
+              </div>
+              <div style={{ fontSize: 11, color: COLORS.gray, marginTop: 2 }}>{d.date}{d.reg ? ` · ${d.reg}` : ""}</div>
+            </div>
+            <button onClick={() => del(d)} style={adminDelBtn}>🗑 حذف</button>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AdminScholarships() {
+  const [list, setList] = useState(null);
+  const [error, setError] = useState("");
+  const [showAdd, setShowAdd] = useState(false);
+  const emptyForm = { country: "", name: "", unis: "", status: "open", deadline: "", fields: "" };
+  const [form, setForm] = useState(emptyForm);
+
+  async function load() {
+    const { data, error } = await supabase.from("scholarships").select("*").order("position");
+    if (error) setError("تعذر تحميل البعثات"); else { setError(""); setList(data); }
+  }
+  useEffect(() => { load(); }, []);
+
+  async function add(e) {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    const fields = form.fields.split("،").join(",").split(",").map(f => f.trim()).filter(Boolean);
+    const { error } = await supabase.from("scholarships").insert({ ...form, name: form.name.trim(), fields, position: list?.length ?? 0 });
+    if (error) return setError("فشلت الإضافة");
+    setForm(emptyForm); setShowAdd(false); load();
+  }
+
+  async function del(s) {
+    if (!window.confirm(`حذف بعثة «${s.name}»؟`)) return;
+    const { error } = await supabase.from("scholarships").delete().eq("id", s.id);
+    if (error) setError("فشل الحذف"); else load();
+  }
+
+  const setF = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
+  const statusLbl = { open: "التقديم مفتوح", study: "قيد الدراسة", upcoming: "قادماً" };
+
+  return (
+    <div>
+      {error && <Card style={{ background: COLORS.redLight, border: "none", marginBottom: 12 }}><span style={{ fontSize: 13, color: COLORS.red }}>{error}</span></Card>}
+      <button onClick={() => setShowAdd(s => !s)} style={{ ...adminAddBtn, marginBottom: 12 }}>{showAdd ? "إغلاق" : "+ إضافة بعثة"}</button>
+      {showAdd && (
+        <Card style={{ marginBottom: 14 }}>
+          <form onSubmit={add} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
+            <input placeholder="علم الدولة (إيموجي)" value={form.country} onChange={setF("country")} style={adminInp} />
+            <input placeholder="اسم الدولة *" value={form.name} onChange={setF("name")} style={adminInp} />
+            <input placeholder="الجامعات" value={form.unis} onChange={setF("unis")} style={adminInp} />
+            <select value={form.status} onChange={setF("status")} style={adminInp}>
+              <option value="open">التقديم مفتوح</option>
+              <option value="study">قيد الدراسة</option>
+              <option value="upcoming">قادماً</option>
+            </select>
+            <input placeholder="الموعد النهائي" value={form.deadline} onChange={setF("deadline")} style={adminInp} />
+            <input placeholder="التخصصات — افصل بفاصلة" value={form.fields} onChange={setF("fields")} style={adminInp} />
+            <button type="submit" style={adminAddBtn}>إضافة</button>
+          </form>
+        </Card>
+      )}
+      {list === null && !error && <div style={{ fontSize: 13, color: COLORS.gray, textAlign: "center", padding: 30 }}>جارٍ التحميل…</div>}
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {list?.map(s => (
+          <Card key={s.id} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ fontSize: 26, flexShrink: 0 }}>{s.country}</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: "#111" }}>{s.name}</span>
+                <Badge color={{ open: "green", study: "gray", upcoming: "orange" }[s.status]}>{statusLbl[s.status]}</Badge>
+              </div>
+              <div style={{ fontSize: 11, color: COLORS.gray, marginTop: 2 }}>{s.unis}{s.deadline ? ` · ${s.deadline}` : ""}</div>
+            </div>
+            <button onClick={() => del(s)} style={adminDelBtn}>🗑 حذف</button>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AdminDashboard({ user, logout, w }) {
+  const isDesktop = w >= 1024;
+  const px = isDesktop ? 32 : 16;
+  const [tab, setTab] = useState("users");
+  const tabs = [
+    ["users", "👥 المستخدمون"],
+    ["institutions", "🎓 الجهات والتخصصات"],
+    ["dates", "📅 المواعيد"],
+    ["scholarships", "✈️ البعثات"],
+  ];
+
+  return (
+    <div style={{ fontFamily: "system-ui, -apple-system, sans-serif", direction: "rtl", minHeight: "100vh", background: "#f8f9fa" }}>
+      {/* Header */}
+      <div style={{ background: COLORS.navy, padding: `16px ${px}px`, display: "flex", alignItems: "center", gap: 12, position: "sticky", top: 0, zIndex: 10 }}>
+        <MasaarIcon size={34} />
+        <div style={{ flex: 1 }}>
+          <div style={{ color: "white", fontSize: 16, fontWeight: 700 }}>لوحة التحكم — مسار</div>
+          <div style={{ color: "rgba(255,255,255,.5)", fontSize: 11 }}>{user.name} · مشرف</div>
+        </div>
+        <button onClick={logout} style={{ background: "rgba(255,255,255,.1)", border: "1px solid rgba(255,255,255,.2)", borderRadius: 8, padding: "7px 14px", color: "white", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>تسجيل الخروج</button>
+      </div>
+
+      <div style={{ maxWidth: 900, margin: "0 auto", padding: `20px ${px}px 40px` }}>
+        {/* Tabs */}
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 18 }}>
+          {tabs.map(([id, label]) => (
+            <Pill key={id} active={tab === id} onClick={() => setTab(id)}>{label}</Pill>
+          ))}
+        </div>
+
+        {tab === "users" && <AdminUsers />}
+        {tab === "institutions" && <AdminInstitutions />}
+        {tab === "dates" && <AdminDates />}
+        {tab === "scholarships" && <AdminScholarships />}
       </div>
     </div>
   );
@@ -1352,6 +1453,28 @@ export default function App() {
     return () => { active = false; };
   }, [user]);
 
+  // App content lives in Supabase so admins can manage it; bundled data is
+  // only the fallback when a fetch fails.
+  const [content, setContent] = useState({ institutions: INSTITUTIONS, dates: DATES, scholarships: SCHOLARSHIPS });
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    (async () => {
+      const [i, d, s] = await Promise.all([
+        supabase.from("institutions").select("*").order("position"),
+        supabase.from("dates").select("*").order("position"),
+        supabase.from("scholarships").select("*").order("position"),
+      ]);
+      if (!active) return;
+      setContent({
+        institutions: i.error || !i.data ? INSTITUTIONS : i.data,
+        dates: d.error || !d.data ? DATES : d.data,
+        scholarships: s.error || !s.data ? SCHOLARSHIPS : s.data,
+      });
+    })();
+    return () => { active = false; };
+  }, [user]);
+
   if (!authReady) return null;
   if (!user) return <AuthScreen onAuth={setUser} />;
   if (!role) return null; // waiting for role — avoids flashing the wrong dashboard
@@ -1380,6 +1503,7 @@ export default function App() {
   const ActiveScreen = screens[screen] || HomeScreen;
 
   return (
+    <DataContext.Provider value={content}>
     <div style={{ fontFamily: "system-ui, -apple-system, sans-serif", direction: "rtl", minHeight: "100vh", display: "flex", background: "#f8f9fa" }}>
 
       {/* ── Desktop sidebar ── */}
@@ -1452,5 +1576,6 @@ export default function App() {
         )}
       </div>
     </div>
+    </DataContext.Provider>
   );
 }
