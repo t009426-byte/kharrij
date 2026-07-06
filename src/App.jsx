@@ -263,9 +263,8 @@ function Card({ children, style = {}, ...rest }) {
 
 // ─── SCREENS ─────────────────────────────────────────────────────────────────
 
-function HomeScreen({ setScreen, w = 480, user, logout }) {
+function HomeScreen({ setScreen, w = 480, user }) {
   const isDesktop = w >= 1024;
-  const isTablet = w >= 640;
   const px = isDesktop ? 32 : 16;
   const totalMajors = INSTITUTIONS.reduce((a, i) => a + i.colleges.reduce((b, c) => b + c.majors.length, 0), 0);
   return (
@@ -643,7 +642,7 @@ function AptitudeScreen({ w = 480 }) {
           يستغرق الاختبار حوالي 5 دقائق
         </div>
         <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginBottom: 20 }}>
-          {[["R","🔧","عملي"],["I","🔬","محلل"],["A","🎨","مبدع"],["S","🤝","اجتماعي"],["E","📊","قيادي"],["C","📋","منظم"]].map(([code, icon, label]) => (
+          {[["R","عملي"],["I","محلل"],["A","مبدع"],["S","اجتماعي"],["E","قيادي"],["C","منظم"]].map(([code, label]) => (
             <div key={code} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
               <div style={{ width: 32, height: 32, borderRadius: 8, background: COLORS.navyLight, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, color: COLORS.navy }}>{code}</div>
               <span style={{ fontSize: 9, color: COLORS.gray }}>{label}</span>
@@ -783,7 +782,7 @@ function GpaScreen({ w = 480, user }) {
       if (active) { setCert(data?.[0] ?? null); setCertLoading(false); }
     })();
     return () => { active = false; };
-  }, [method, user?.id]);
+  }, [method, user]);
 
   async function uploadCertificate(file) {
     if (!file) return;
@@ -1038,7 +1037,7 @@ function GpaScreen({ w = 480, user }) {
 
 // ─── PROFILE SCREEN ──────────────────────────────────────────────────────────
 
-function ProfileScreen({ setScreen, w = 480, user, logout, updateUser }) {
+function ProfileScreen({ w = 480, user, logout, updateUser }) {
   const isDesktop = w >= 1024;
   const px = isDesktop ? 32 : 16;
   const [editing, setEditing] = useState(false);
