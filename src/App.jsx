@@ -1221,10 +1221,110 @@ function AuthScreen({ onAuth }) {
   );
 }
 
+// ─── ADMIN DASHBOARD ─────────────────────────────────────────────────────────
+
+function AdminDashboard({ user, logout, w }) {
+  const isDesktop = w >= 1024;
+  const px = isDesktop ? 32 : 16;
+  const [profiles, setProfiles] = useState(null);
+  const [certFolders, setCertFolders] = useState([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [profRes, certRes] = await Promise.all([
+        supabase.from("profiles").select("id, name, email, role, created_at").order("created_at"),
+        supabase.storage.from("certificates").list(""),
+      ]);
+      if (!active) return;
+      if (profRes.error) { setError("تعذر تحميل البيانات — تأكد من صلاحياتك"); return; }
+      setProfiles(profRes.data ?? []);
+      setCertFolders((certRes.data ?? []).map(f => f.name));
+    })();
+    return () => { active = false; };
+  }, []);
+
+  async function viewCertificate(profileId) {
+    const { data: files } = await supabase.storage.from("certificates").list(profileId);
+    if (!files?.length) return;
+    const { data } = await supabase.storage.from("certificates").createSignedUrl(`${profileId}/${files[0].name}`, 60);
+    if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener");
+  }
+
+  const students = profiles?.filter(p => p.role === "student") ?? [];
+  const admins   = profiles?.filter(p => p.role === "admin") ?? [];
+
+  return (
+    <div style={{ fontFamily: "system-ui, -apple-system, sans-serif", direction: "rtl", minHeight: "100vh", background: "#f8f9fa" }}>
+      {/* Header */}
+      <div style={{ background: COLORS.navy, padding: `16px ${px}px`, display: "flex", alignItems: "center", gap: 12, position: "sticky", top: 0, zIndex: 10 }}>
+        <MasaarIcon size={34} />
+        <div style={{ flex: 1 }}>
+          <div style={{ color: "white", fontSize: 16, fontWeight: 700 }}>لوحة التحكم — مسار</div>
+          <div style={{ color: "rgba(255,255,255,.5)", fontSize: 11 }}>{user.name} · مشرف</div>
+        </div>
+        <button onClick={logout} style={{ background: "rgba(255,255,255,.1)", border: "1px solid rgba(255,255,255,.2)", borderRadius: 8, padding: "7px 14px", color: "white", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>تسجيل الخروج</button>
+      </div>
+
+      <div style={{ maxWidth: 900, margin: "0 auto", padding: `20px ${px}px 40px` }}>
+        {error && <Card style={{ background: COLORS.redLight, border: "none", marginBottom: 16 }}><span style={{ fontSize: 13, color: COLORS.red }}>{error}</span></Card>}
+
+        {/* Stats */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginBottom: 24 }}>
+          {[
+            ["👨‍🎓", "الطلاب", students.length],
+            ["🛡️", "المشرفون", admins.length],
+            ["📄", "الشهادات المرفوعة", certFolders.length],
+          ].map(([icon, label, count]) => (
+            <Card key={label} style={{ textAlign: "center", padding: "18px 10px" }}>
+              <div style={{ fontSize: 26, marginBottom: 6 }}>{icon}</div>
+              <div style={{ fontSize: 24, fontWeight: 700, color: COLORS.navy }}>{profiles === null ? "—" : count}</div>
+              <div style={{ fontSize: 12, color: COLORS.gray, marginTop: 2 }}>{label}</div>
+            </Card>
+          ))}
+        </div>
+
+        {/* Users list */}
+        <div style={{ fontSize: 15, fontWeight: 700, color: "#111", marginBottom: 10 }}>المستخدمون المسجلون</div>
+        {profiles === null && !error && <div style={{ fontSize: 13, color: COLORS.gray, textAlign: "center", padding: 30 }}>جارٍ التحميل…</div>}
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {profiles?.map(p => {
+            const hasCert = certFolders.includes(p.id);
+            return (
+              <Card key={p.id} style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <div style={{ width: 38, height: 38, background: p.role === "admin" ? COLORS.gold : COLORS.navyLight, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, color: COLORS.navy, fontSize: 15, flexShrink: 0 }}>
+                  {(p.name || "؟")[0]}
+                </div>
+                <div style={{ flex: 1, minWidth: 140 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: "#111" }}>{p.name}</span>
+                    <Badge color={p.role === "admin" ? "orange" : "navy"}>{p.role === "admin" ? "مشرف" : "طالب"}</Badge>
+                  </div>
+                  <div style={{ fontSize: 12, color: COLORS.gray, marginTop: 2, direction: "ltr", textAlign: "right" }}>{p.email}</div>
+                </div>
+                <div style={{ fontSize: 11, color: COLORS.gray, flexShrink: 0 }}>
+                  انضم {new Date(p.created_at).toLocaleDateString("ar", { year: "numeric", month: "short", day: "numeric" })}
+                </div>
+                {hasCert ? (
+                  <button onClick={() => viewCertificate(p.id)} style={{ background: COLORS.greenLight, color: COLORS.green, border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}>📄 عرض الشهادة</button>
+                ) : (
+                  <span style={{ fontSize: 11, color: "#c5c9d0", flexShrink: 0 }}>لا توجد شهادة</span>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── APP SHELL ────────────────────────────────────────────────────────────────
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [role, setRole] = useState(null); // 'student' | 'admin' — fetched from profiles table
   const [authReady, setAuthReady] = useState(false);
   const [screen, setScreen] = useState("home");
   const w = useWindowSize();
@@ -1242,8 +1342,20 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Authorization: role lives in the profiles table (protected by RLS),
+  // never in user-editable metadata.
+  useEffect(() => {
+    if (!user) { setRole(null); return; }
+    let active = true;
+    supabase.from("profiles").select("role").eq("id", user.id).single()
+      .then(({ data }) => { if (active) setRole(data?.role ?? "student"); });
+    return () => { active = false; };
+  }, [user]);
+
   if (!authReady) return null;
   if (!user) return <AuthScreen onAuth={setUser} />;
+  if (!role) return null; // waiting for role — avoids flashing the wrong dashboard
+  if (role === "admin") return <AdminDashboard user={user} logout={logout} w={w} />;
 
   async function logout() {
     await supabase.auth.signOut();
